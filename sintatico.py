@@ -192,7 +192,9 @@ class Sintatico:
             final = True
 
         if self.atualIgual(tt.PARALLEL):
-            return self.PARALLEL_STATE()
+            paralelo = self.PARALLEL_STATE()
+            paralelo.inicial = inicial
+            return paralelo
 
         self.consome(tt.STATE)
         nome = self.IDENTIFIER()

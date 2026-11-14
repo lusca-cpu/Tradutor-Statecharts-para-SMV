@@ -82,8 +82,9 @@ class TransicaoInternaNode(No):
 
 
 class EstadoParaleloNode(No):
-    def __init__(self, nome, regioes=None):
+    def __init__(self, nome, regioes=None, inicial=False):
         self.nome = nome
+        self.inicial = inicial
         self.regioes = regioes if regioes is not None else []
 
     def __repr__(self):
