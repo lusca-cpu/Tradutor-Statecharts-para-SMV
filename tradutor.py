@@ -14,8 +14,9 @@ class Nivel:
     o topo (main_state), cada estado composto (<nome>_state) e cada região
     de um estado paralelo (<regiao>_state)."""
 
-    def __init__(self, var, estados, transicoes, guarda_pai, ativo_inicial):
+    def __init__(self, var, estados, transicoes, guarda_pai, ativo_inicial, tem_inativo=False):
         self.var = var
+        self.tem_inativo = tem_inativo      # a variável precisa do valor 'inativo'?
         self.estados = estados
         self.transicoes = transicoes
         self.guarda_pai = guarda_pai          # ex.: "main_state = operando" (None no topo)
@@ -68,7 +69,7 @@ class TradutorNuSMV:
         for e in n.eventos:
             e.aceitar(self)
         # Sem hierarquia o nível único se chama "state"; com hierarquia, "main_state"
-        topo = "state" if self._tem_hierarquia(n.estados) else "state"
+        topo = "main_state" if self._tem_hierarquia(n.estados) else "state"
         self.tratar_nivel(topo, n.estados, n.transicoes,
                           guarda_pai=None, ativo=True)
 
@@ -108,15 +109,16 @@ class TradutorNuSMV:
     # ------------------------------------------------------------------
     # Estados
     # ------------------------------------------------------------------
-    def tratar_nivel(self, var, estados, transicoes, guarda_pai, ativo):
+    def tratar_nivel(self, var, estados, transicoes, guarda_pai, ativo, pai_inativavel=True):
         if var in self.vars_estado:
             raise TraducaoErro(f"variável de estado '{var}' duplicada")
 
-        nivel = Nivel(var, estados, transicoes, guarda_pai, ativo)
+        tem_inativo = guarda_pai is not None and pai_inativavel
+        nivel = Nivel(var, estados, transicoes, guarda_pai, ativo, tem_inativo)
         inicial = self._inicial(estados, var)
 
         valores = [e.nome for e in estados]
-        if guarda_pai is not None:
+        if tem_inativo:
             valores = ["inativo"] + valores
         self.vars_estado[var] = (valores, inicial if ativo else "inativo")
 
@@ -140,7 +142,8 @@ class TradutorNuSMV:
         if e.estados_filhos:
             ativo = nivel.ativo_inicial and e.nome == self._inicial(nivel.estados, nivel.var)
             self.tratar_nivel(f"{e.nome.lower()}_state", e.estados_filhos, e.transicoes,
-                              guarda_pai=f"{nivel.var} = {e.nome}", ativo=ativo)
+                              guarda_pai=f"{nivel.var} = {e.nome}", ativo=ativo,
+                              pai_inativavel=self._pode_inativar(nivel))
         elif e.transicoes:
             raise TraducaoErro(f"estado '{e.nome}' tem transições mas não tem subestados")
 
@@ -148,13 +151,18 @@ class TradutorNuSMV:
         nivel = self.pilha[-1]
         ativo = nivel.ativo_inicial and p.nome == self._inicial(nivel.estados, nivel.var)
         for r in p.regioes:
-            self.ctx_regiao = (f"{nivel.var} = {p.nome}", ativo)
+            self.ctx_regiao = (f"{nivel.var} = {p.nome}", ativo, self._pode_inativar(nivel))
             r.aceitar(self)
 
+    def _pode_inativar(self, nivel):
+        """Um estado deste nível pode ficar inativo se há outro estado no nível
+        (para onde ir) ou se o próprio nível pode ficar inativo."""
+        return len(nivel.estados) > 1 or nivel.tem_inativo
+
     def visitar_RegiaoNode(self, r):
-        guarda_pai, ativo = self.ctx_regiao
+        guarda_pai, ativo, inativavel = self.ctx_regiao
         self.tratar_nivel(f"{r.nome.lower()}_state", r.estados, r.transicoes,
-                          guarda_pai=guarda_pai, ativo=ativo)
+                          guarda_pai=guarda_pai, ativo=ativo, pai_inativavel=inativavel)
 
     # ------------------------------------------------------------------
     # Transições
@@ -331,15 +339,77 @@ class TradutorNuSMV:
                 L.append(f"    init({nome}) := {ini};")
 
         for var in self.vars_estado:
-            L += self._bloco_next(var, self.casos_estado[var])
+            L += self._bloco_next(var, self.casos_estado[var], nao_det=True)
         for nome in self.vars_dados:
             L += self._bloco_next(nome, self.casos_dados[nome])
 
         return "\n".join(L) + "\n"
 
-    def _bloco_next(self, var, casos):
+    # ------------------------------------------------------------------
+    # Saída dos blocos next(...)
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _sem_parenteses(txt):
+        """Tira o par de parênteses que envolve a expressão inteira, se houver."""
+        if not (txt.startswith("(") and txt.endswith(")")):
+            return txt
+        prof = 0
+        for i, c in enumerate(txt):
+            prof += (c == "(") - (c == ")")
+            if prof == 0 and i < len(txt) - 1:
+                return txt        # o primeiro '(' fecha antes do fim
+        return txt[1:-1]
+
+    @staticmethod
+    def _tem_op_no_topo(txt):
+        prof = 0
+        for i, c in enumerate(txt):
+            prof += (c == "(") - (c == ")")
+            if prof == 0 and c in "&|":
+                return True
+        return False
+
+    def _guarda_e_prefixo(self, partes):
+        """Separa a guarda (última parte, que começa com '(') do resto."""
+        if len(partes) > 1 and partes[-1].startswith("("):
+            return tuple(partes[:-1]), partes[-1]
+        return tuple(partes), None
+
+    def _clausulas_nao_deterministicas(self, casos):
+        """Para cada grupo de transições com mesma origem e evento, mas guardas
+        e destinos diferentes, cria a cláusula em que todas as guardas valem ao
+        mesmo tempo: o próximo estado é qualquer um dos destinos ({A, B})."""
+        grupos = {}
+        for idx, (partes, res) in enumerate(casos):
+            prefixo, guarda = self._guarda_e_prefixo(partes)
+            if guarda is not None:
+                grupos.setdefault(prefixo, []).append((idx, guarda, res))
+        extras = {}                      # índice do 1º membro -> cláusula nova
+        for prefixo, itens in grupos.items():
+            destinos = []
+            for _, _, res in itens:
+                if res not in destinos:
+                    destinos.append(res)
+            if len(itens) >= 2 and len(destinos) >= 2:
+                guardas = []
+                for _, g, _ in itens:
+                    g = self._sem_parenteses(g)
+                    guardas.append(f"({g})" if self._tem_op_no_topo(g) and "|" in g else g)
+                extras[itens[0][0]] = (list(prefixo) + guardas,
+                                       "{" + ", ".join(destinos) + "}")
+        return extras
+
+    def _bloco_next(self, var, casos, nao_det=False):
+        extras = self._clausulas_nao_deterministicas(casos) if nao_det else {}
         L = ["", f"    next({var}) :=", "        case"]
-        for partes, resultado in casos:
+        for idx, (partes, resultado) in enumerate(casos):
+            if idx in extras:
+                p, r = extras[idx]
+                L.append("            " + " & ".join(p) + f" : {r};")
+            prefixo, guarda = self._guarda_e_prefixo(partes)
+            if guarda is not None:
+                g = self._sem_parenteses(guarda)
+                partes = list(prefixo) + [f"({g})" if "|" in g and self._tem_op_no_topo(g) else g]
             L.append("            " + " & ".join(partes) + f" : {resultado};")
         L += [f"            TRUE : {var};", "        esac;"]
         return L
