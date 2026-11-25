@@ -1,0 +1,32 @@
+statechart Robo {
+    events {
+        event iniciar_movimento;
+        event parar_movimento;
+        event detectar_obstaculo;
+        event liberar_caminho;
+    }
+    states {
+        parallel state Operacao {
+            region Movimento {
+                states {
+                    initial state Parado;
+                    state Movendo;
+                }
+                transitions {
+                    Parado -> Movendo on iniciar_movimento;
+                    Movendo -> Parado on parar_movimento;
+                }
+            }
+            region Sensor {
+                states {
+                    initial state Livre;
+                    state Bloqueado;
+                }
+                transitions {
+                    Livre -> Bloqueado on detectar_obstaculo;
+                    Bloqueado -> Livre on liberar_caminho;
+                }
+            }
+        };
+    }
+}

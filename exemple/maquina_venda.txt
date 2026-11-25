@@ -1,0 +1,35 @@
+statechart MaquinaVenda {
+    declarations {
+        int credito [0..10] = 0;
+        bool produto_disponivel = true;
+    }
+    events {
+        event inserir_moeda;
+        event selecionar;
+        event retirar_produto;
+        event cancelar;
+    }
+    states {
+        initial state Esperando;
+        state ComCredito;
+        state Liberando;
+    }
+    transitions {
+        Esperando -> ComCredito
+            on inserir_moeda
+            / credito = 1;
+        ComCredito -> ComCredito
+            on inserir_moeda
+            when credito < 10
+            / credito = credito + 1;
+        ComCredito -> Liberando
+            on selecionar
+            when credito >= 3 and produto_disponivel = true
+            / credito = credito - 3;
+        Liberando -> Esperando
+            on retirar_produto;
+        ComCredito -> Esperando
+            on cancelar
+            / credito = 0;
+    }
+}

@@ -30,7 +30,6 @@ if __name__ == "__main__":
     arvore = Sintatico().interprete(entrada)
     if arvore is None:
         sys.exit(1)
-    print("Análise sintática concluída com sucesso!")
 
     try:
         codigo = TradutorNuSMV().traduzir(arvore)

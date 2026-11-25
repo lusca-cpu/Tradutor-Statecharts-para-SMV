@@ -1,0 +1,15 @@
+statechart ErroTipo {
+    declarations {
+        bool ativo = false;
+    }
+    events {
+        event executar;
+    }
+    states {
+        initial state A;
+        state B;
+    }
+    transitions {
+        A -> B on executar / ativo = 10;
+    }
+}

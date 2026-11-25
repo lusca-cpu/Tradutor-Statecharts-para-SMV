@@ -1,0 +1,12 @@
+statechart VariavelInexistente {
+    events {
+        event executar;
+    }
+    states {
+        initial state A;
+        state B;
+    }
+    transitions {
+        A -> B on executar when contador > 0;
+    }
+}

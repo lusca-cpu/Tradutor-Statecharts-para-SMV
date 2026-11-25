@@ -1,0 +1,8 @@
+statechart EstadoInexistente {
+    states {
+        initial state A;
+    }
+    transitions {
+        A -> B;
+    }
+}

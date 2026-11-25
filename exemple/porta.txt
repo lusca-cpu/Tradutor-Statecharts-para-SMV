@@ -1,0 +1,21 @@
+statechart Porta {
+    declarations {
+        bool autorizado = false;
+    }
+    events {
+        event autorizar;
+        event revogar;
+        event abrir;
+        event fechar;
+    }
+    states {
+        initial state Fechada;
+        state Aberta;
+    }
+    transitions {
+        Fechada -> Fechada on autorizar / autorizado = true;
+        Fechada -> Fechada on revogar / autorizado = false;
+        Fechada -> Aberta on abrir when autorizado = true;
+        Aberta -> Fechada on fechar;
+    }
+}

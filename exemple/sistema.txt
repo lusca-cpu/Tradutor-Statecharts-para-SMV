@@ -1,0 +1,28 @@
+statechart Sistema {
+    events {
+        event ligar;
+        event iniciar;
+        event pausar;
+        event continuar;
+        event desligar;
+    }
+    states {
+        initial state Desligado;
+        state Operando {
+            states {
+                initial state Esperando;
+                state Executando;
+                state Pausado;
+            }
+            transitions {
+                Esperando -> Executando on iniciar;
+                Executando -> Pausado on pausar;
+                Pausado -> Executando on continuar;
+            }
+        };
+    }
+    transitions {
+        Desligado -> Operando on ligar;
+        Operando -> Desligado on desligar;
+    }
+}

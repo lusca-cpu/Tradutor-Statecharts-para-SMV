@@ -1,0 +1,24 @@
+statechart Processador {
+    declarations {
+        bool ocupado = false;
+        int tarefas [0..10] = 0;
+    }
+    events {
+        event iniciar;
+        event concluir;
+    }
+    states {
+        initial state Ocioso;
+        state Executando {
+            entry / ocupado = true;
+            exit / ocupado = false;
+        };
+    }
+    transitions {
+        Ocioso -> Executando
+            on iniciar;
+        Executando -> Ocioso
+            on concluir
+            / tarefas = tarefas + 1;
+    }
+}

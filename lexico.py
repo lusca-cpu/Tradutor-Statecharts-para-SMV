@@ -52,7 +52,7 @@ class Lexico:
             if len(c) == 0:
                 return None
             else:
-                return c.lower()
+                return c
 
     def ungetChar(self, c):
         # Devolve um caractere para o buffer,
@@ -91,8 +91,8 @@ class Lexico:
 
                 if char is None or (not char.isalnum()):
                     self.ungetChar(char)
-                    if lexema in Lexico.reserved_word:
-                        return Token(Lexico.reserved_word[lexema], lexema, self.line)
+                    if lexema.lower() in Lexico.reserved_word:
+                        return Token(Lexico.reserved_word[lexema.lower()], lexema, self.line)
                     else:
                         return Token(tt.IDENT, lexema, self.line)
 

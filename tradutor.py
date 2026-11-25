@@ -1,6 +1,7 @@
 from collections import defaultdict
 
-from no import EstadoNode, EstadoParaleloNode
+from no import (EstadoNode, EstadoParaleloNode, NumeroNode, BooleanoNode,
+                IdentificadorNode, ExpressaoBinariaNode, ExpressaoUnariaNode)
 
 
 class TraducaoErro(Exception):
@@ -31,6 +32,10 @@ class TradutorNuSMV:
     """Visitor que traduz a AST de um statechart para um módulo NuSMV."""
 
     OPERADORES = {"and": "&", "or": "|", "not": "!"}
+    ARITMETICOS = {"+", "-", "*", "/"}
+    NOME_TIPO = {"bool": ("booleano", "booleana"),
+                 "int": ("inteiro", "inteira"),
+                 "enum": ("enumerado", "enumerada")}
 
     def __init__(self):
         self.eventos = ["none"]
@@ -38,6 +43,10 @@ class TradutorNuSMV:
         self.vars_dados = {}                    # nome -> (domínio, valor inicial | None)
         self.casos_estado = defaultdict(list)   # var -> [(partes_da_condicao, valor)]
         self.casos_dados = defaultdict(list)    # var -> [(partes_da_condicao, expr)]
+
+        self.valores_enum = set()   # valores de todas as variáveis enumeradas
+        self.usados = set()         # identificadores usados em expressões
+        self.atribuicoes = []       # (variável, nó da expressão), para checar tipos
 
         self.pilha = []             # níveis em processamento (o último é o atual)
         self.estado_atual = None    # estado cujas transições internas estão sendo lidas
@@ -58,8 +67,14 @@ class TradutorNuSMV:
             d.aceitar(self)
         for e in n.eventos:
             e.aceitar(self)
-        self.tratar_nivel("main_state", n.estados, n.transicoes,
+        # Sem hierarquia o nível único se chama "state"; com hierarquia, "main_state"
+        topo = "state" if self._tem_hierarquia(n.estados) else "state"
+        self.tratar_nivel(topo, n.estados, n.transicoes,
                           guarda_pai=None, ativo=True)
+
+    def _tem_hierarquia(self, estados):
+        return any(isinstance(e, EstadoParaleloNode) or e.estados_filhos
+                   for e in estados)
 
     def visitar_DeclaracaoVariavelNode(self, n):
         if n.nome in self.vars_dados:
@@ -71,6 +86,7 @@ class TradutorNuSMV:
             dominio = f"{n.range_min}..{n.range_max}"
         elif n.tipo == "enum":
             dominio = "{" + ", ".join(n.valores_enum) + "}"
+            self.valores_enum.update(n.valores_enum)
         else:
             raise TraducaoErro(f"tipo '{n.tipo}' não tem equivalente no NuSMV")
 
@@ -123,7 +139,7 @@ class TradutorNuSMV:
 
         if e.estados_filhos:
             ativo = nivel.ativo_inicial and e.nome == self._inicial(nivel.estados, nivel.var)
-            self.tratar_nivel(f"{e.nome}_state", e.estados_filhos, e.transicoes,
+            self.tratar_nivel(f"{e.nome.lower()}_state", e.estados_filhos, e.transicoes,
                               guarda_pai=f"{nivel.var} = {e.nome}", ativo=ativo)
         elif e.transicoes:
             raise TraducaoErro(f"estado '{e.nome}' tem transições mas não tem subestados")
@@ -137,7 +153,7 @@ class TradutorNuSMV:
 
     def visitar_RegiaoNode(self, r):
         guarda_pai, ativo = self.ctx_regiao
-        self.tratar_nivel(f"{r.nome}_state", r.estados, r.transicoes,
+        self.tratar_nivel(f"{r.nome.lower()}_state", r.estados, r.transicoes,
                           guarda_pai=guarda_pai, ativo=ativo)
 
     # ------------------------------------------------------------------
@@ -172,6 +188,7 @@ class TradutorNuSMV:
         self._registrar_acoes(cond, i.acoes)
 
     def visitar_AtribuicaoNode(self, a):
+        self.atribuicoes.append((a.identificador, a.expressao))
         return (a.identificador, a.expressao.aceitar(self))
 
     def _registrar_acoes(self, cond, acoes):
@@ -209,9 +226,9 @@ class TradutorNuSMV:
     def _filhos(self, estado):
         """[(variável, lista de estados)] dos níveis logo abaixo de 'estado'."""
         if isinstance(estado, EstadoNode) and estado.estados_filhos:
-            return [(f"{estado.nome}_state", estado.estados_filhos)]
+            return [(f"{estado.nome.lower()}_state", estado.estados_filhos)]
         if isinstance(estado, EstadoParaleloNode):
-            return [(f"{r.nome}_state", r.estados) for r in estado.regioes]
+            return [(f"{r.nome.lower()}_state", r.estados) for r in estado.regioes]
         return []
 
     def _entrada(self, estado):
@@ -246,6 +263,7 @@ class TradutorNuSMV:
         return f"({op}{n.operando.aceitar(self)})"
 
     def visitar_IdentificadorNode(self, n):
+        self.usados.add(n.nome)
         return n.nome
 
     def visitar_NumeroNode(self, n):
@@ -257,10 +275,45 @@ class TradutorNuSMV:
     # ------------------------------------------------------------------
     # Saída
     # ------------------------------------------------------------------
-    def montar_saida(self):
+    def _tipo_variavel(self, nome):
+        dominio = self.vars_dados[nome][0]
+        if dominio == "boolean":
+            return "bool"
+        return "enum" if dominio.startswith("{") else "int"
+
+    def _tipo_expressao(self, e):
+        """Tipo de uma expressão: 'bool', 'int' ou 'enum'."""
+        if isinstance(e, NumeroNode):
+            return "int"
+        if isinstance(e, BooleanoNode):
+            return "bool"
+        if isinstance(e, IdentificadorNode):
+            if e.nome in self.vars_dados:
+                return self._tipo_variavel(e.nome)
+            return "enum"                      # valor de uma variável enumerada
+        if isinstance(e, ExpressaoUnariaNode):
+            return "bool" if e.operador == "not" else "int"
+        if isinstance(e, ExpressaoBinariaNode):
+            return "int" if e.operador in self.ARITMETICOS else "bool"
+
+    def _verificar_declaracoes_e_tipos(self):
         for var in self.casos_dados:
             if var not in self.vars_dados:
                 raise TraducaoErro(f"variável '{var}' é atribuída mas não foi declarada")
+
+        for nome in sorted(self.usados):
+            if nome not in self.vars_dados and nome not in self.valores_enum:
+                raise TraducaoErro(f"variável '{nome}' não declarada")
+
+        for var, expr in self.atribuicoes:
+            tv, te = self._tipo_variavel(var), self._tipo_expressao(expr)
+            if tv != te:
+                raise TraducaoErro(
+                    f"não é possível atribuir um valor {self.NOME_TIPO[te][0]} "
+                    f"à variável {self.NOME_TIPO[tv][1]} '{var}'")
+
+    def montar_saida(self):
+        self._verificar_declaracoes_e_tipos()
 
         L = []
         L += ["MODULE main", "", "IVAR",
@@ -287,8 +340,6 @@ class TradutorNuSMV:
     def _bloco_next(self, var, casos):
         L = ["", f"    next({var}) :=", "        case"]
         for partes, resultado in casos:
-            L.append("            " + " &\n            ".join(partes) + " :")
-            L.append(f"                {resultado};")
-            L.append("")
-        L += ["            TRUE :", f"                {var};", "        esac;"]
+            L.append("            " + " & ".join(partes) + f" : {resultado};")
+        L += [f"            TRUE : {var};", "        esac;"]
         return L

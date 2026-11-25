@@ -1,0 +1,6 @@
+statechart DoisIniciais {
+    states {
+        initial state A;
+        initial state B;
+    }
+}

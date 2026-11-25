@@ -1,0 +1,9 @@
+statechart EventoInexistente {
+    states {
+        initial state A;
+        state B;
+    }
+    transitions {
+        A -> B on executar;
+    }
+}

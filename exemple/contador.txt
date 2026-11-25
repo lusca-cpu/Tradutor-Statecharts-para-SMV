@@ -1,0 +1,26 @@
+statechart Contador {
+    declarations {
+        int valor [0..5] = 0;
+    }
+    events {
+        event incrementar;
+        event decrementar;
+        event zerar;
+    }
+    states {
+        initial state Ativo;
+    }
+    transitions {
+        Ativo -> Ativo
+            on incrementar
+            when valor < 5
+            / valor = valor + 1;
+        Ativo -> Ativo
+            on decrementar
+            when valor > 0
+            / valor = valor - 1;
+        Ativo -> Ativo
+            on zerar
+            / valor = 0;
+    }
+}

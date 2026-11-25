@@ -1,0 +1,21 @@
+statechart Escolha {
+    declarations {
+        int valor [0..10] = 5;
+    }
+    events {
+        event decidir;
+    }
+    states {
+        initial state Inicio;
+        state CaminhoA;
+        state CaminhoB;
+    }
+    transitions {
+        Inicio -> CaminhoA
+            on decidir
+            when valor >= 0;
+        Inicio -> CaminhoB
+            on decidir
+            when valor <= 10;
+    }
+}

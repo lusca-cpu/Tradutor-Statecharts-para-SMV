@@ -1,0 +1,39 @@
+statechart Semaforo {
+    declarations {
+        enum modo { normal, intermitente } = normal;
+    }
+    events {
+        event temporizador;
+        event ativar_intermitente;
+        event desativar_intermitente;
+    }
+    states {
+        initial state Vermelho;
+        state Verde;
+        state Amarelo;
+        state Piscando;
+    }
+    transitions {
+        Vermelho -> Verde
+            on temporizador
+            when modo = normal;
+        Verde -> Amarelo
+            on temporizador
+            when modo = normal;
+        Amarelo -> Vermelho
+            on temporizador
+            when modo = normal;
+        Vermelho -> Piscando
+            on ativar_intermitente
+            / modo = intermitente;
+        Verde -> Piscando
+            on ativar_intermitente
+            / modo = intermitente;
+        Amarelo -> Piscando
+            on ativar_intermitente
+            / modo = intermitente;
+        Piscando -> Vermelho
+            on desativar_intermitente
+            / modo = normal;
+    }
+}
