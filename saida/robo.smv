@@ -1,0 +1,33 @@
+MODULE main
+
+IVAR
+    event : {none, iniciar_movimento, parar_movimento, detectar_obstaculo, liberar_caminho};
+
+VAR
+    main_state : {Operacao};
+    movimento_state : {Parado, Movendo};
+    sensor_state : {Livre, Bloqueado};
+
+ASSIGN
+    init(main_state) := Operacao;
+    init(movimento_state) := Parado;
+    init(sensor_state) := Livre;
+
+    next(main_state) :=
+        case
+            TRUE : main_state;
+        esac;
+
+    next(movimento_state) :=
+        case
+            main_state = Operacao & movimento_state = Parado & event = iniciar_movimento : Movendo;
+            main_state = Operacao & movimento_state = Movendo & event = parar_movimento : Parado;
+            TRUE : movimento_state;
+        esac;
+
+    next(sensor_state) :=
+        case
+            main_state = Operacao & sensor_state = Livre & event = detectar_obstaculo : Bloqueado;
+            main_state = Operacao & sensor_state = Bloqueado & event = liberar_caminho : Livre;
+            TRUE : sensor_state;
+        esac;

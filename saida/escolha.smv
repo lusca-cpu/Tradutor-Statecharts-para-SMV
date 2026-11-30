@@ -1,0 +1,25 @@
+MODULE main
+
+IVAR
+    event : {none, decidir};
+
+VAR
+    state : {Inicio, CaminhoA, CaminhoB};
+    valor : 0..10;
+
+ASSIGN
+    init(state) := Inicio;
+    init(valor) := 5;
+
+    next(state) :=
+        case
+            state = Inicio & event = decidir & valor >= 0 & valor <= 10 : {CaminhoA, CaminhoB};
+            state = Inicio & event = decidir & valor >= 0 : CaminhoA;
+            state = Inicio & event = decidir & valor <= 10 : CaminhoB;
+            TRUE : state;
+        esac;
+
+    next(valor) :=
+        case
+            TRUE : valor;
+        esac;

@@ -1,0 +1,32 @@
+MODULE main
+
+IVAR
+    event : {none, ligar, aumentar, desligar};
+
+VAR
+    state : {Desligado, Aquecendo, Pronto};
+    temperatura : 0..120;
+
+ASSIGN
+    init(state) := Desligado;
+    init(temperatura) := 20;
+
+    next(state) :=
+        case
+            state = Desligado & event = ligar : Aquecendo;
+            state = Aquecendo & event = aumentar & temperatura < 120 : Aquecendo;
+            state = Aquecendo & temperatura >= 100 : Pronto;
+            state = Pronto & event = desligar : Desligado;
+            TRUE : state;
+        esac;
+
+    next(temperatura) :=
+        case
+            state = Aquecendo & event = aumentar & temperatura < 120 : (temperatura + 10);
+            state = Pronto & event = desligar : 20;
+            TRUE : temperatura;
+        esac;
+        
+SPEC AG (temperatura >= 20)
+SPEC AG (state = Desligado -> temperatura = 20)
+SPEC AG (EF state = Desligado)

@@ -1,0 +1,17 @@
+MODULE main
+
+IVAR
+    event : {none, ligar, desligar};
+
+VAR
+    state : {Desligado, Ligado};
+
+ASSIGN
+    init(state) := Desligado;
+
+    next(state) :=
+        case
+            state = Desligado & event = ligar : Ligado;
+            state = Ligado & event = desligar : Desligado;
+            TRUE : state;
+        esac;

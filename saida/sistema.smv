@@ -1,0 +1,29 @@
+MODULE main
+
+IVAR
+    event : {none, ligar, iniciar, pausar, continuar, desligar};
+
+VAR
+    main_state : {Desligado, Operando};
+    operando_state : {inativo, Esperando, Executando, Pausado};
+
+ASSIGN
+    init(main_state) := Desligado;
+    init(operando_state) := inativo;
+
+    next(main_state) :=
+        case
+            main_state = Desligado & event = ligar : Operando;
+            main_state = Operando & event = desligar : Desligado;
+            TRUE : main_state;
+        esac;
+
+    next(operando_state) :=
+        case
+            main_state = Desligado & event = ligar : Esperando;
+            main_state = Operando & event = desligar : inativo;
+            main_state = Operando & operando_state = Esperando & event = iniciar : Executando;
+            main_state = Operando & operando_state = Executando & event = pausar : Pausado;
+            main_state = Operando & operando_state = Pausado & event = continuar : Executando;
+            TRUE : operando_state;
+        esac;

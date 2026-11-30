@@ -1,0 +1,28 @@
+MODULE main
+
+IVAR
+    event : {none, autorizar, revogar, abrir, fechar};
+
+VAR
+    state : {Fechada, Aberta};
+    autorizado : boolean;
+
+ASSIGN
+    init(state) := Fechada;
+    init(autorizado) := FALSE;
+
+    next(state) :=
+        case
+            state = Fechada & event = autorizar : Fechada;
+            state = Fechada & event = revogar : Fechada;
+            state = Fechada & event = abrir & autorizado = TRUE : Aberta;
+            state = Aberta & event = fechar : Fechada;
+            TRUE : state;
+        esac;
+
+    next(autorizado) :=
+        case
+            state = Fechada & event = autorizar : TRUE;
+            state = Fechada & event = revogar : FALSE;
+            TRUE : autorizado;
+        esac;

@@ -1,0 +1,34 @@
+MODULE main
+
+IVAR
+    event : {none, iniciar, concluir};
+
+VAR
+    state : {Ocioso, Executando};
+    ocupado : boolean;
+    tarefas : 0..10;
+
+ASSIGN
+    init(state) := Ocioso;
+    init(ocupado) := FALSE;
+    init(tarefas) := 0;
+
+    next(state) :=
+        case
+            state = Ocioso & event = iniciar : Executando;
+            state = Executando & event = concluir : Ocioso;
+            TRUE : state;
+        esac;
+
+    next(ocupado) :=
+        case
+            state = Ocioso & event = iniciar : TRUE;
+            state = Executando & event = concluir : FALSE;
+            TRUE : ocupado;
+        esac;
+
+    next(tarefas) :=
+        case
+            state = Executando & event = concluir : (tarefas + 1);
+            TRUE : tarefas;
+        esac;

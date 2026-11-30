@@ -1,0 +1,28 @@
+MODULE main
+
+IVAR
+    event : {none, incrementar, decrementar, zerar};
+
+VAR
+    state : {Ativo};
+    valor : 0..5;
+
+ASSIGN
+    init(state) := Ativo;
+    init(valor) := 0;
+
+    next(state) :=
+        case
+            state = Ativo & event = incrementar & valor < 5 : Ativo;
+            state = Ativo & event = decrementar & valor > 0 : Ativo;
+            state = Ativo & event = zerar : Ativo;
+            TRUE : state;
+        esac;
+
+    next(valor) :=
+        case
+            state = Ativo & event = incrementar & valor < 5 : (valor + 1);
+            state = Ativo & event = decrementar & valor > 0 : (valor - 1);
+            state = Ativo & event = zerar : 0;
+            TRUE : valor;
+        esac;

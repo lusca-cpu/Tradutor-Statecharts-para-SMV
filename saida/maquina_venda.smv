@@ -1,0 +1,41 @@
+MODULE main
+
+IVAR
+    event : {none, inserir_moeda, selecionar, retirar_produto, cancelar};
+
+VAR
+    state : {Esperando, ComCredito, Liberando};
+    credito : 0..10;
+    produto_disponivel : boolean;
+
+ASSIGN
+    init(state) := Esperando;
+    init(credito) := 0;
+    init(produto_disponivel) := TRUE;
+
+    next(state) :=
+        case
+            state = Esperando & event = inserir_moeda : ComCredito;
+            state = ComCredito & event = inserir_moeda & credito < 10 : ComCredito;
+            state = ComCredito & event = selecionar & (credito >= 3) & (produto_disponivel = TRUE) : Liberando;
+            state = Liberando & event = retirar_produto : Esperando;
+            state = ComCredito & event = cancelar : Esperando;
+            TRUE : state;
+        esac;
+
+    next(credito) :=
+        case
+            state = Esperando & event = inserir_moeda : 1;
+            state = ComCredito & event = inserir_moeda & credito < 10 : (credito + 1);
+            state = ComCredito & event = selecionar & (credito >= 3) & (produto_disponivel = TRUE) : (credito - 3);
+            state = ComCredito & event = cancelar : 0;
+            TRUE : credito;
+        esac;
+
+    next(produto_disponivel) :=
+        case
+            TRUE : produto_disponivel;
+        esac;
+
+SPEC AG (state = Liberando -> produto_disponivel = TRUE)
+SPEC AG (state = ComCredito -> credito >= 1)

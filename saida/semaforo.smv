@@ -1,0 +1,36 @@
+MODULE main
+
+IVAR
+    event : {none, temporizador, ativar_intermitente, desativar_intermitente};
+
+VAR
+    state : {Vermelho, Verde, Amarelo, Piscando};
+    modo : {normal, intermitente};
+
+ASSIGN
+    init(state) := Vermelho;
+    init(modo) := normal;
+
+    next(state) :=
+        case
+            state = Vermelho & event = temporizador & modo = normal : Verde;
+            state = Verde & event = temporizador & modo = normal : Amarelo;
+            state = Amarelo & event = temporizador & modo = normal : Vermelho;
+            state = Vermelho & event = ativar_intermitente : Piscando;
+            state = Verde & event = ativar_intermitente : Piscando;
+            state = Amarelo & event = ativar_intermitente : Piscando;
+            state = Piscando & event = desativar_intermitente : Vermelho;
+            TRUE : state;
+        esac;
+
+    next(modo) :=
+        case
+            state = Vermelho & event = ativar_intermitente : intermitente;
+            state = Verde & event = ativar_intermitente : intermitente;
+            state = Amarelo & event = ativar_intermitente : intermitente;
+            state = Piscando & event = desativar_intermitente : normal;
+            TRUE : modo;
+        esac;
+
+SPEC AG (state = Piscando -> modo = intermitente)
+SPEC AG (EF state = Vermelho)
