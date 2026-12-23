@@ -131,3 +131,6 @@ ASSIGN
 - Cada transição vira uma cláusula do `case` de `next(...)`.
 - Estados compostos e regiões paralelas ganham uma variável própria (`<nome>_state`), com o valor `inativo` quando o estado pai não está ativo.
 - Transições de mesma origem e evento com guardas sobrepostas geram um conjunto de destinos, como `{CaminhoA, CaminhoB}`, para o NuSMV explorar todas as opções.
+
+## Monografia
+ - https://repositorio.ifmg.edu.br/items/cedbe2f4-e140-4b4a-b445-cb50c78ad4ef
